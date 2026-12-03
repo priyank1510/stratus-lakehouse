@@ -1,0 +1,31 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: >
+      Raw NYC TLC trip records, landed one Parquet file per month by the Stratus
+      ingestion asset and exposed to dbt as a DuckDB view over a Hive-partitioned
+      glob. Nothing in this layer is cleaned, renamed or deduplicated.
+    schema: bronze
+    tables:
+      - name: yellow_trips
+        description: Yellow-taxi trip records, one row per completed trip.
+        loaded_at_field: tpep_dropoff_datetime
+        freshness:
+          # The TLC publishes roughly two months in arrears; alert only when the
+          # lag exceeds that known cadence.
+          warn_after: { count: 70, period: day }
+          error_after: { count: 100, period: day }
+        columns:
+          - name: VendorID
+            description: Technology provider that produced the record.
+          - name: tpep_pickup_datetime
+            description: Meter engagement timestamp, local New York time.
+          - name: tpep_dropoff_datetime
+            description: Meter disengagement timestamp, local New York time.
+          - name: PULocationID
+            description: TLC taxi zone where the meter was engaged.
+          - name: DOLocationID
+            description: TLC taxi zone where the meter was disengaged.
+          - name: total_amount
+            description: Total charged to the passenger, excluding cash tips.

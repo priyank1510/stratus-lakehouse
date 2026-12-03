@@ -1,0 +1,28 @@
+# Credentials never live here — only paths, resolved from the environment so the
+# same profile works locally, in CI and in a container.
+stratus:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('STRATUS_WAREHOUSE_PATH', 'data/warehouse/stratus.duckdb') }}"
+      threads: 4
+      extensions:
+        - parquet
+
+    ci:
+      type: duckdb
+      path: "{{ env_var('STRATUS_WAREHOUSE_PATH', 'data/warehouse/stratus.duckdb') }}"
+      threads: 2
+      extensions:
+        - parquet
+
+    prod:
+      type: duckdb
+      path: "{{ env_var('STRATUS_WAREHOUSE_PATH') }}"
+      threads: 8
+      extensions:
+        - httpfs
+        - parquet
+      settings:
+        s3_region: "{{ env_var('AWS_REGION', 'us-east-1') }}"

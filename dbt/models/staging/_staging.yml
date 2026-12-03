@@ -1,0 +1,34 @@
+version: 2
+
+models:
+  - name: stg_yellow_trips
+    description: >
+      Typed, renamed projection of the raw trip feed with derived measures and a
+      validity verdict. Deliberately unfiltered: the marts decide what to exclude.
+    columns:
+      - name: trip_key
+        data_tests:
+          - not_null
+      - name: pickup_at
+        data_tests:
+          - not_null
+      - name: dropoff_at
+        data_tests:
+          - not_null
+      - name: is_valid_trip
+        data_tests:
+          - not_null
+      - name: partition_month
+        data_tests:
+          - not_null
+
+  - name: stg_taxi_zones
+    description: Seeded TLC zone lookup, typed and enriched with an airport flag.
+    columns:
+      - name: location_id
+        data_tests:
+          - unique
+          - not_null
+      - name: zone_name
+        data_tests:
+          - not_null

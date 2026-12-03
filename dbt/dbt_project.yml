@@ -1,0 +1,41 @@
+name: stratus
+version: "1.2.0"
+config-version: 2
+
+profile: stratus
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  stratus:
+    +persist_docs:
+      relation: true
+      columns: true
+    staging:
+      +materialized: view
+      +schema: silver
+      +group: core
+    marts:
+      +materialized: table
+      +schema: gold
+      +group: core
+
+seeds:
+  stratus:
+    +schema: silver
+    taxi_zone_lookup:
+      +column_types:
+        location_id: INTEGER
+
+vars:
+  # Trips longer than this are almost always meter faults, not real journeys.
+  max_trip_hours: 12
+  # Fares above this are data-entry errors in the raw feed.
+  max_fare_amount: 2000

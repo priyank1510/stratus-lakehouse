@@ -1,0 +1,105 @@
+version: 2
+
+models:
+  - name: dim_zone
+    description: >
+      Conformed TLC taxi-zone dimension, including an explicit unknown member
+      (location_id = -1) so facts can join without losing rows.
+    columns:
+      - name: location_id
+        description: TLC zone identifier; -1 is the unknown member.
+        data_tests:
+          - unique
+          - not_null
+      - name: borough
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  ["Manhattan", "Brooklyn", "Queens", "Bronx", "Staten Island", "EWR", "Unknown"]
+      - name: is_airport_zone
+        data_tests:
+          - not_null
+
+  - name: fct_trips
+    description: >
+      One row per completed, plausible yellow-taxi trip, enriched with pickup and
+      dropoff zone attributes. Incremental by source month.
+    columns:
+      - name: trip_key
+        description: Deterministic hash of the trip's natural attributes.
+        data_tests:
+          - unique
+          - not_null
+      - name: partition_month
+        data_tests:
+          - not_null
+      - name: pickup_location_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_zone')
+                field: location_id
+      - name: dropoff_location_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_zone')
+                field: location_id
+      - name: total_amount
+        description: Total charged, rounded to cents.
+        data_tests:
+          - not_null
+      - name: trip_duration_minutes
+        data_tests:
+          - not_null
+      - name: is_tip_observable
+        description: >
+          False for cash trips, where the meter never sees the tip. Exclude these
+          rows from any tipping metric.
+        data_tests:
+          - not_null
+
+  - name: agg_zone_daily_performance
+    description: One row per pickup zone per day; the operations dashboard source.
+    columns:
+      - name: pickup_date
+        data_tests:
+          - not_null
+      - name: trip_count
+        data_tests:
+          - not_null
+      - name: gross_revenue
+        data_tests:
+          - not_null
+
+  - name: agg_hourly_demand
+    description: Demand surface by borough, day of week and hour.
+    columns:
+      - name: pickup_hour
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]
+                quote: false
+      - name: share_of_borough_demand
+        data_tests:
+          - not_null
+
+  - name: agg_data_quality_by_month
+    description: >
+      Per-month acceptance and rejection counts with a breakdown by reason. This
+      is the observability surface for the pipeline itself.
+    columns:
+      - name: partition_month
+        data_tests:
+          - unique
+          - not_null
+      - name: rejection_rate
+        description: Fraction of source rows excluded from the fact table.
+        data_tests:
+          - not_null

@@ -1,0 +1,7 @@
+version: 2
+
+groups:
+  - name: core
+    owner:
+      name: Data Platform
+      email: data-platform@stratus.example
