@@ -1,0 +1,57 @@
+# Local stack: MinIO stands in for S3 so the S3 code path is exercised without
+# an AWS account, and the Dagster UI runs against the same image that ships.
+name: stratus
+
+services:
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: stratus
+      MINIO_ROOT_PASSWORD: stratus-local-only
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  bucket-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 stratus stratus-local-only &&
+      mc mb --ignore-existing local/stratus-lake &&
+      echo 'bucket ready'
+      "
+
+  dagster:
+    build: .
+    depends_on:
+      bucket-init:
+        condition: service_completed_successfully
+    entrypoint: ["dagster", "dev", "-m", "stratus_dagster", "-h", "0.0.0.0", "-p", "3000"]
+    environment:
+      STRATUS_ENVIRONMENT: local
+      STRATUS_LAKE_ROOT: s3://stratus-lake
+      STRATUS_WAREHOUSE_PATH: /app/data/warehouse/stratus.duckdb
+      AWS_ACCESS_KEY_ID: stratus
+      AWS_SECRET_ACCESS_KEY: stratus-local-only
+      AWS_REGION: us-east-1
+      AWS_ENDPOINT_URL: http://minio:9000
+      FSSPEC_S3_ENDPOINT_URL: http://minio:9000
+    ports:
+      - "3000:3000"
+    volumes:
+      - warehouse-data:/app/data
+
+volumes:
+  minio-data:
+  warehouse-data:
